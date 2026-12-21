@@ -399,3 +399,19 @@ button, a, summary { touch-action: manipulation; }
   .seg button { font-size: 11.5px; padding: 7px 2px; }
   .checkin-form.two { grid-template-columns: 1fr; }
 }
+
+/* ---------- registro por série ---------- */
+.set-log { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.set-group { display: flex; flex-direction: column; gap: 6px; }
+.ex-sub { font-size: 12.5px; font-weight: 700; color: var(--text); margin-top: 6px; }
+.set-head, .set-row { display: grid; grid-template-columns: 58px 1fr 1fr; gap: 6px; align-items: center; }
+.set-head span { font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.set-lbl { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.set-lbl.W { color: var(--text-3); }
+.set-lbl.T { color: var(--accent); }
+.set-row input {
+  width: 100%; min-width: 0; background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+  border-radius: 9px; padding: 8px 10px; font-size: 16px; font-variant-numeric: tabular-nums;
+}
+.set-row input:focus { outline: none; border-color: var(--accent); }
+.set-btns { display: flex; gap: 6px; }

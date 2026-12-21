@@ -106,20 +106,39 @@ function allLogs() {
   return out;
 }
 // histórico do exercício: registros do aparelho + cargas de referência (data.js) sem registro no mesmo dia
-function exerciseHistory(exKey, logs) {
+// sub = índice do exercício dentro do bi-set (0 para exercício simples).
+// Registro novo: séries em v.sets (resumo das de trabalho); registro antigo: v.weight/v.reps.
+function exerciseHistory(exKey, logs, sub = 0) {
   const h = [];
   for (const [dk, log] of Object.entries(logs)) {
     const v = log && log[exKey];
-    if (v && (v.weight != null || v.reps)) h.push({ date: dk, weight: v.weight, reps: v.reps || '' });
+    if (!v) continue;
+    const sm = Array.isArray(v.sets) ? L.summarizeSets(v.sets, sub) : sub === 0 ? { weight: v.weight, reps: v.reps || '' } : null;
+    if (sm && (sm.weight != null || sm.reps)) h.push({ date: dk, weight: sm.weight, reps: sm.reps });
   }
-  for (const [dk, refs] of Object.entries(DATA.referenceLoads || {})) {
-    if (refs[exKey] && !h.some(x => x.date === dk)) h.push({ date: dk, ...refs[exKey], ref: true });
+  if (sub === 0) {
+    for (const [dk, refs] of Object.entries(DATA.referenceLoads || {})) {
+      if (refs[exKey] && !h.some(x => x.date === dk)) h.push({ date: dk, ...refs[exKey], ref: true });
+    }
   }
   return h.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
-function lastAndSuggestion(exKey, dk, logs) {
-  const hist = exerciseHistory(exKey, logs).filter(x => x.date < dk);
+function lastAndSuggestion(exKey, dk, logs, sub = 0) {
+  const hist = exerciseHistory(exKey, logs, sub).filter(x => x.date < dk);
   return { last: hist[0] || null, sugg: L.suggestLoad(hist, dk, DATA.progression) };
+}
+// info por exercício: lista com um item (simples) ou dois (bi-set)
+function exerciseInfo(letter, ex, dk, logs) {
+  const key = letter + '::' + ex.name;
+  const names = ex.pair ? ex.name.split(' + ') : [ex.name];
+  return names.map((n, i) => ({ label: ex.pair ? n : '', ...lastAndSuggestion(key, dk, logs, i) }));
+}
+const SET_LABEL = { W: 'Aq.', P: 'Prep.', T: 'Trab.' };
+function suggestedKg(sugg) {
+  if (!sugg) return null;
+  if (sugg.kind === 'return') return sugg.low;
+  if (sugg.kind === 'increase' || sugg.kind === 'keep') return sugg.weight;
+  return null;
 }
 function formatLog(v) {
   const parts = [];
@@ -253,8 +272,9 @@ function exerciseInner(ex, info) {
     ${ex.note ? `<div class="ex-note">${esc(ex.note)}</div>` : ''}
     ${ex.link ? `<a class="ex-link" href="${esc(ex.link)}" target="_blank" rel="noopener">▶ ver execução</a>` : ''}
     ${ex.link2 ? `<a class="ex-link" href="${esc(ex.link2)}" target="_blank" rel="noopener" style="margin-left:10px">▶ vídeo 2</a>` : ''}
-    ${info && info.last ? `<div class="ex-last">Última vez: ${esc(formatLog(info.last))}</div>` : ''}
-    ${info ? `<div class="ex-sugg ${info.sugg && info.sugg.kind === 'return' ? 'warn' : ''}">${esc(formatSugg(info.sugg))}</div>` : ''}`;
+    ${(info || []).map(it => `${it.label ? `<div class="ex-sub">${esc(it.label)}</div>` : ''}
+      ${it.last ? `<div class="ex-last">Última vez: ${esc(formatLog(it.last))}</div>` : ''}
+      <div class="ex-sugg ${it.sugg && it.sugg.kind === 'return' ? 'warn' : ''}">${esc(formatSugg(it.sugg))}</div>`).join('')}`;
 }
 function exerciseHTML(ex, info) { return `<div class="exercise">${exerciseInner(ex, info)}</div>`; }
 
@@ -340,16 +360,22 @@ function renderDayPlan(container, date) {
     const listEl = $('.ex-checklist', card);
     w.exercises.forEach((ex, i) => {
       const exerciseKey = letter + '::' + ex.name;
-      const info = lastAndSuggestion(exerciseKey, key, logs);
+      const info = exerciseInfo(letter, ex, key, logs);
       const todayVal = dayLog[exerciseKey] || {};
+      // linhas de série: as salvas hoje, ou as padrão do plano
+      const rows = Array.isArray(todayVal.sets) && todayVal.sets.length
+        ? todayVal.sets.map(s => ({ ...s }))
+        : L.defaultSetRows(ex, DATA.setScheme).map(r => ({ ...r, kg: null, reps: null }));
+      // registro antigo do dia (kg/reps únicos) aparece na 1ª série de trabalho
+      if (!Array.isArray(todayVal.sets) && (todayVal.weight != null || todayVal.reps)) {
+        const t = rows.find(r => r.t === 'T');
+        if (t) { t.kg = todayVal.weight ?? null; t.reps = L.parseReps(todayVal.reps)[0] ?? null; }
+      }
       const row = h(`<div class="exercise ex-track ${state.exDone[i] ? 'done' : ''}">
         <button class="bigcheck small ${state.exDone[i] ? 'on' : ''}" ${readOnly ? 'disabled' : ''} aria-label="Marcar ${esc(ex.name)}">${CHECK_SVG}</button>
         <div class="ex-track-body">
           ${exerciseInner(ex, info)}
-          ${readOnly ? '' : `<div class="ex-log">
-            <input type="number" inputmode="decimal" step="0.5" min="0" max="500" placeholder="kg" class="ex-log-kg" value="${todayVal.weight != null ? esc(String(todayVal.weight)) : ''}">
-            <input type="text" inputmode="text" placeholder="reps (ex: 10,10)" maxlength="40" class="ex-log-reps" value="${esc(todayVal.reps || '')}">
-          </div>`}
+          ${readOnly ? '' : `<div class="set-log"></div>`}
         </div>
       </div>`);
       $('.bigcheck', row).addEventListener('click', () => {
@@ -360,13 +386,63 @@ function renderDayPlan(container, date) {
         rerender();
       });
       if (!readOnly) {
-        $('.ex-log-kg', row).addEventListener('change', (e) => {
-          const wv = parseFloat(String(e.target.value).replace(',', '.'));
-          saveExerciseLog(key, exerciseKey, { weight: Number.isFinite(wv) ? wv : null });
+        const names = ex.pair ? ex.name.split(' + ') : [ex.name];
+        const defaults = L.defaultSetRows(ex, DATA.setScheme);
+        const box = $('.set-log', row);
+        const persist = () => {
+          const sets = rows.map(r => ({ t: r.t, ex: r.ex || 0, kg: r.kg, reps: r.reps }));
+          const sm = L.summarizeSets(sets, 0);
+          saveExerciseLog(key, exerciseKey, { sets, weight: sm.weight, reps: sm.reps });
           if (state.letter !== letter) { state.letter = letter; save(); }
+        };
+        const draw = () => {
+          box.innerHTML = '';
+          names.forEach((n, sub) => {
+            const mine = rows.map((r, idx) => ({ r, idx })).filter(x => (x.r.ex || 0) === sub);
+            const ph = suggestedKg(info[sub] && info[sub].sugg);
+            const counter = { W: 0, P: 0, T: 0 };
+            const grp = h(`<div class="set-group">
+              ${ex.pair ? `<div class="ex-sub">${esc(n)}</div>` : ''}
+              <div class="set-head"><span>Série</span><span>kg</span><span>reps</span></div>
+              ${mine.map(({ r, idx }) => `<div class="set-row" data-idx="${idx}">
+                <span class="set-lbl ${r.t}">${SET_LABEL[r.t]} ${++counter[r.t]}</span>
+                <input type="number" inputmode="decimal" step="0.5" min="0" max="500" class="set-kg" aria-label="kg" placeholder="${r.t === 'T' && ph != null ? esc(num(ph)) : 'kg'}" value="${r.kg != null ? esc(String(r.kg)) : ''}">
+                <input type="number" inputmode="numeric" step="1" min="0" max="100" class="set-reps" aria-label="reps" placeholder="reps" value="${r.reps != null ? esc(String(r.reps)) : ''}">
+              </div>`).join('')}
+              <div class="set-btns">
+                <button class="mini-btn" data-add="${sub}">+ série</button>
+                ${mine.length > defaults.filter(d => d.ex === sub).length ? `<button class="mini-btn" data-del="${sub}">− série</button>` : ''}
+              </div>
+            </div>`);
+            box.appendChild(grp);
+          });
+        };
+        draw();
+        box.addEventListener('change', (e) => {
+          const rowEl = e.target.closest('.set-row');
+          if (!rowEl) return;
+          const r = rows[Number(rowEl.dataset.idx)];
+          const v = parseFloat(String(e.target.value).replace(',', '.'));
+          if (e.target.classList.contains('set-kg')) r.kg = Number.isFinite(v) && v >= 0 && v <= 500 ? v : null;
+          else r.reps = Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v) : null;
+          persist();
         });
-        $('.ex-log-reps', row).addEventListener('change', (e) => {
-          saveExerciseLog(key, exerciseKey, { reps: e.target.value.trim().slice(0, 40) });
+        box.addEventListener('click', (e) => {
+          const add = e.target.closest('[data-add]');
+          const del = e.target.closest('[data-del]');
+          if (!add && !del) return;
+          const sub = Number((add || del).dataset.add ?? (add || del).dataset.del);
+          if (add) {
+            let at = -1;
+            rows.forEach((r, idx) => { if ((r.ex || 0) === sub) at = idx; });
+            rows.splice(at + 1, 0, { t: 'T', ex: sub, kg: null, reps: null });
+          } else {
+            let at = -1;
+            rows.forEach((r, idx) => { if ((r.ex || 0) === sub) at = idx; });
+            if (at >= 0) rows.splice(at, 1);
+          }
+          persist();
+          draw();
         });
       }
       listEl.appendChild(row);
@@ -681,7 +757,7 @@ function renderTreino() {
         <span>${esc(w.name)} <div class="acc-sub">${w.exercises.length} exercícios · descanso ${w.rest}</div></span>
         <span class="chev">›</span>
       </summary>
-      <div class="acc-body">${w.exercises.map(ex => exerciseHTML(ex, lastAndSuggestion(Lt + '::' + ex.name, tk, logs))).join('')}</div>
+      <div class="acc-body">${w.exercises.map(ex => exerciseHTML(ex, exerciseInfo(Lt, ex, tk, logs))).join('')}</div>
     </details>`));
   }
 
@@ -1279,8 +1355,14 @@ function sanitizeStoreValue(k, v) {
       if (typeof ek !== 'string' || ek.length > 120 || !val || typeof val !== 'object') continue;
       const weight = typeof val.weight === 'number' && val.weight >= 0 && val.weight <= 500 ? val.weight : null;
       const reps = typeof val.reps === 'string' ? val.reps.slice(0, 40) : '';
-      if (weight == null && !reps) continue;
-      out[ek] = { weight, reps };
+      const sets = Array.isArray(val.sets) ? val.sets.slice(0, 20).filter(x => x && typeof x === 'object').map(x => ({
+        t: ['W', 'P', 'T'].includes(x.t) ? x.t : 'T',
+        ex: x.ex === 1 ? 1 : 0,
+        kg: typeof x.kg === 'number' && x.kg >= 0 && x.kg <= 500 ? x.kg : null,
+        reps: Number.isInteger(x.reps) && x.reps >= 0 && x.reps <= 100 ? x.reps : null,
+      })) : null;
+      if (weight == null && !reps && !sets) continue;
+      out[ek] = sets ? { weight, reps, sets } : { weight, reps };
     }
     return out;
   }
