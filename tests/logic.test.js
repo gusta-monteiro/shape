@@ -153,3 +153,23 @@ test('carga caindo 2 semanas seguidas', () => {
   assert.equal(L.loadFallingStreak(byEx, '2027-01-20', 28), 2);
   assert.equal(L.loadFallingStreak({ a: byEx.a }, '2027-01-20', 28), 0);
 });
+
+test('séries: linhas padrão por exercício e resumo das séries de trabalho', () => {
+  const s = DATA.setScheme;
+  const A = DATA.workouts.A.exercises;
+  const types = (ex) => L.defaultSetRows(ex, s).map(r => r.t + r.ex).join(' ');
+  assert.equal(types(A[0]), 'W0 P0 P0 T0 T0');          // com aquecimento
+  assert.equal(types(A[1]), 'P0 P0 T0 T0');             // padrão
+  assert.equal(types(DATA.workouts.B.exercises[5]), 'T0 T0 T0 T0'); // panturrilha 4 × 8–12
+  assert.equal(types(A[5]), 'P0 P0 T0 T0 P1 P1 T1 T1'); // bi-set: cada exercício
+
+  const sets = [
+    { t: 'P', ex: 0, kg: 20, reps: 5 }, { t: 'T', ex: 0, kg: 40, reps: 10 }, { t: 'T', ex: 0, kg: 40, reps: 10 },
+    { t: 'T', ex: 1, kg: 15, reps: 9 },
+  ];
+  assert.deepEqual(L.summarizeSets(sets, 0), { weight: 40, reps: '10,10' });
+  assert.deepEqual(L.summarizeSets(sets, 1), { weight: 15, reps: '9' });
+  // o resumo alimenta a carga sugerida: 2 × 10 → aumento
+  const sm = L.summarizeSets(sets, 0);
+  assert.equal(L.suggestLoad([{ date: '2026-12-21', ...sm }], '2026-12-23', DATA.progression).weight, 42.5);
+});

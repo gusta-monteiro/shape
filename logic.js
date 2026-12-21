@@ -151,6 +151,46 @@
     return { kind: 'keep', weight: latest.weight };
   }
 
+  /* ---------------- séries (registro por série) ---------------- */
+  // "1–2 × 15–20" → 1 · "4 × 8–12" → 4 (limite inferior da faixa de séries)
+  function setCount(spec) {
+    const m = String(spec).match(/^\s*(\d+)/);
+    return m ? Number(m[1]) : 1;
+  }
+  const SET_TYPES = { Aquecimento: 'W', Preparação: 'P', Trabalho: 'T' };
+  /**
+   * Linhas padrão de séries de um exercício: [{t:'W'|'P'|'T', ex: índice do exercício no bi-set}].
+   * Bi-set: cada exercício com 2 de preparação + 2 de trabalho.
+   */
+  function defaultSetRows(ex, scheme) {
+    const rows = [];
+    if (ex.pair) {
+      const parts = ex.name.split(' + ');
+      parts.forEach((_, i) => {
+        for (let k = 0; k < 2; k++) rows.push({ t: 'P', ex: i });
+        for (let k = 0; k < 2; k++) rows.push({ t: 'T', ex: i });
+      });
+      return rows;
+    }
+    const specs = ex.sets || (ex.warmup ? [scheme.warmup] : []).concat([scheme.prep, scheme.work]);
+    for (const [label, spec] of specs) {
+      const t = SET_TYPES[label] || 'T';
+      for (let k = 0; k < setCount(spec); k++) rows.push({ t, ex: 0 });
+    }
+    return rows;
+  }
+  /**
+   * Resumo das séries de TRABALHO de um exercício (ou de um dos exercícios do bi-set):
+   * weight = maior carga, reps = repetições na ordem ("10,9"). Mantém o formato antigo do
+   * registro, usado pela carga sugerida e pelo histórico.
+   */
+  function summarizeSets(sets, sub) {
+    const work = (sets || []).filter(s => s && s.t === 'T' && (s.ex || 0) === (sub || 0));
+    const kgs = work.map(s => s.kg).filter(n => typeof n === 'number');
+    const reps = work.map(s => s.reps).filter(n => typeof n === 'number');
+    return { weight: kgs.length ? Math.max(...kgs) : null, reps: reps.join(',') };
+  }
+
   /* ---------------- dieta ---------------- */
   function r1(n) { return Math.round(n * 10) / 10; }
   function sumMacros(list) {
@@ -263,7 +303,7 @@
     SEQ, parseISO, dayKey, addDays, mondayOf, daysBetween,
     dayKind, nextLetter, planDay, legacyLetter,
     cycleWeek, cardioTarget,
-    parseReps, hitTarget, suggestLoad,
+    parseReps, hitTarget, suggestLoad, setCount, defaultSetRows, summarizeSets,
     sumMacros, dietTotals, mentionsExcluded,
     avg7, maintenance, loadFallingStreak, checkinAlerts,
   };
