@@ -1,11 +1,12 @@
 /* Service worker — app shell offline. Suba a versão a cada deploy. */
-const VERSION = 'shape-v6';
+const VERSION = 'shape-v7';
 const CORE = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './data.js',
+  './logic.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

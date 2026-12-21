@@ -1,0 +1,10 @@
+{
+  "name": "shape",
+  "private": true,
+  "description": "PWA pessoal de treino e dieta (sem dependências)",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node --check app.js && node --check logic.js && node --check data.js && node --check sw.js",
+    "start": "python3 -m http.server 8000"
+  }
+}

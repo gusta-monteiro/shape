@@ -12,21 +12,33 @@ PWA pessoal de treino e dieta. Roda em https://gusta-monteiro.github.io/shape/
 
 1. No iPhone: **Ajustes → Apps → Calendário → Contas → Adicionar Conta → Outra → Adicionar Assinatura de Calendário**.
 2. Cole: `https://gusta-monteiro.github.io/shape/shape.ics`
-3. Os treinos (20h), descansos ativos e check-ins de domingo aparecem no Calendário nativo, com alerta 30 min antes.
+3. Os treinos (19h), descansos ativos e check-ins de domingo aparecem no Calendário nativo, com alerta 30 min antes.
 
 ## Estrutura do plano
 
-- **Treinos:** seg, ter, qua, sex, sáb — sequência A→B→C→D contínua (âncora: 12/08/2026 = C).
-- **Descanso ativo:** qui e dom — abdômen + panturrilha (protocolos A/B alternados) + antebraço.
-- **Fases:** Cutting Bloco 1 (12/08→11/10) · Diet Break (12/10→18/10) · Cutting Bloco 2 (19/10→13/12) · Estabilização (14/12→).
-- **Check-in:** domingo em jejum — peso + fotos e/ou vídeos frente/lado/costas, registrados no app.
+- **Ciclo:** começa em `cycleStartDate` (data.js) pelo Treino A.
+- **Treinos:** seg, ter, qua, sex, sáb às 19h. A sequência A→B→C→D é contínua e segue o **último treino concluído**: se você faltar, a sequência não pula.
+- **Descanso ativo:** quinta (cardio + Abdômen 1) e domingo (cardio + Abdômen 2). Antebraço é opcional e não conta na conclusão.
+- **Cardio:** 15/30 min nas semanas 1–2, 25/40 min da semana 3 em diante. A fase 3 (30/50 min) só entra quando você ativa na aba Treino.
+- **Carga sugerida:** se o registro tiver mais de 4 semanas, sugere 60–70% da carga por 2 semanas. Depois disso, aumenta a carga quando você fecha 2 × 10.
+- **Dieta:** ~1.800 kcal (155 P / 190 C / 42 G). Os totais são somados das refeições em `data.js`.
+- **Check-in:** peso, média de 7 dias, cintura, sono, energia e observações. Tem avisos automáticos, que são só sugestões.
+- Protocolos e dietas antigos ficam em `DATA.archive` e na seção "Arquivados" da aba Treino.
 
-Dados de peso, fotos e vídeos ficam **somente no aparelho** (localStorage/IndexedDB). Use o
-botão Exportar na aba Check-in para fazer backup.
+Peso, check-ins, perfil, fotos e vídeos ficam **somente no aparelho** (localStorage/IndexedDB). Nada disso vai para o repositório, que é público. Use o
+botão Exportar na aba Check-in para fazer backup. Na primeira abertura da versão nova, o app guarda uma cópia
+de todas as chaves antigas em `shape:backup:pre-v2`.
+
+## Desenvolvimento
+
+- Rodar local: `npm start` (ou `python3 -m http.server 8000`) e abrir http://localhost:8000
+- Testes: `npm test` (usa o `node --test`, sem dependências)
+- Lint (checagem de sintaxe): `npm run lint`
 
 ## Manutenção
 
-- Fonte dos dados do plano: `data.js` (dieta e treinos vêm das planilhas cutting/estabilização e do PDF do treinador).
-- Alterou o plano ou a âncora ABCD? Atualize `data.js` **e** rode `python tools/gen_ics.py` (a âncora está duplicada lá).
+- Plano (treino, cardio, dieta, metas): `data.js`. Lógica pura e testada: `logic.js`. Interface: `app.js`.
+- Os nomes dos exercícios precisam continuar iguais, porque o histórico de cargas é salvo por `LETRA::Nome`.
+- Mudou a data do ciclo? Atualize `data.js` **e** `CYCLE_START` em `tools/gen_ics.py`, depois rode `python tools/gen_ics.py`.
 - Novos ícones: `python tools/gen_icons.py`.
 - A cada deploy que altere arquivos do app, suba a versão em `sw.js` (`VERSION`) para o cache atualizar.
