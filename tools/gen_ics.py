@@ -1,23 +1,14 @@
 # Gera shape.ics — agenda assinável no iPhone (Calendário > Adicionar Assinatura).
-# Espelha a rotação do app: âncora 12/08/2026 = Treino C; treinos seg/ter/qua/sex/sáb 20h,
-# descanso ativo qui/dom, check-in domingo 08:30. Rode de novo se a âncora mudar em data.js.
+# Novo ciclo a partir de CYCLE_START (= cycleStartDate em data.js). A letra do treino NÃO entra
+# no calendário: no app ela segue o último treino concluído (faltas não pulam a sequência).
+# Treinos seg/ter/qua/sex/sáb 19h; descanso ativo qui (Abdômen 1) e dom (Abdômen 2); check-in dom 08:30.
 from datetime import date, timedelta
 import os
 
-ANCHOR = date(2026, 8, 12)          # quarta = Treino C
-ANCHOR_IDX = 2
-SEQ = ['A', 'B', 'C', 'D']
-NAMES = {'A': 'Upper 1', 'B': 'Lower 1', 'C': 'Upper 2', 'D': 'Lower 2'}
+CYCLE_START = date(2026, 12, 21)
 TRAIN_WD = {0, 1, 2, 4, 5}          # Python: 0=seg ... 6=dom
-END = date(2026, 12, 31)
-FIRST_CHECKIN = date(2026, 8, 13)   # primeiro check-in, fora do ciclo semanal de domingo
-
-PHASES = [
-    (date(2026, 8, 12), 'Início — Cutting Bloco 1'),
-    (date(2026, 10, 12), 'Início — Diet Break (dieta de estabilização)'),
-    (date(2026, 10, 19), 'Início — Cutting Bloco 2'),
-    (date(2026, 12, 14), 'Início — Estabilização'),
-]
+ABS = {3: 'Abdômen 1', 6: 'Abdômen 2'}
+END = CYCLE_START + timedelta(days=7 * 26)
 
 def is_train(d):
     return d.weekday() in TRAIN_WD
@@ -41,40 +32,29 @@ def add(uid, dtstart, dtend, summary, desc='', allday=False, alarm_min=None):
     ev.append('END:VEVENT')
     events.append('\r\n'.join(ev))
 
-train_count = 0   # dias de treino desde a âncora (exclusivo)
-rest_count = 0    # descansos desde 13/08 (inclusive na iteração)
-d = ANCHOR
+d = CYCLE_START
 while d <= END:
+    week = (d - CYCLE_START).days // 7 + 1
+    tmin, rmin = (15, 30) if week <= 2 else (25, 40)
     if is_train(d):
-        idx = (ANCHOR_IDX + train_count) % 4
-        letter = SEQ[idx]
-        add(f'shape-treino-{d.isoformat()}', fmt(d, 20, 0), fmt(d, 21, 30),
-            f'Treino {letter} — {NAMES[letter]}',
-            'Descanso 90–180s. Detalhes no app: https://gusta-monteiro.github.io/shape/',
+        add(f'shape-treino-{d.isoformat()}', fmt(d, 19, 0), fmt(d, 20, 30),
+            'Treino 19h (ver letra no app)',
+            f'Musculação + {tmin} min de cardio. Descanso 90–180s. https://gusta-monteiro.github.io/shape/',
             alarm_min=30)
-        train_count += 1
     else:
-        proto = 'A' if rest_count % 2 == 0 else 'B'
-        add(f'shape-descanso-{d.isoformat()}', fmt(d, 20, 0), fmt(d, 20, 45),
-            f'Descanso Ativo — Abs {proto} + Pantu {proto} + Antebraço',
-            'Descansos 30–45s. Detalhes no app: https://gusta-monteiro.github.io/shape/',
+        add(f'shape-descanso-{d.isoformat()}', fmt(d, 19, 0), fmt(d, 20, 0),
+            f'Descanso ativo — Cardio + {ABS[d.weekday()]}',
+            f'{rmin} min de cardio + {ABS[d.weekday()]} (descansos 30–45s). Antebraço opcional.',
             alarm_min=30)
-        rest_count += 1
         if d.weekday() == 6:  # domingo: check-in de manhã
             add(f'shape-checkin-{d.isoformat()}', fmt(d, 8, 30), fmt(d, 8, 45),
                 'Check-in — Peso em jejum + Fotos',
                 'Pesar em jejum, fotos frente/lado/costas. Registrar no app.',
                 alarm_min=None)
-        elif d == FIRST_CHECKIN:  # primeiro check-in avulso, fora do ciclo de domingo
-            add(f'shape-checkin-{d.isoformat()}', fmt(d, 8, 30), fmt(d, 8, 45),
-                'Primeiro Check-in — Peso em jejum + Fotos',
-                'Pesar em jejum, fotos frente/lado/costas. Registrar no app.',
-                alarm_min=None)
     d += timedelta(days=1)
 
-for pd, label in PHASES:
-    add(f'shape-fase-{pd.isoformat()}', pd.strftime('%Y%m%d'),
-        (pd + timedelta(days=1)).strftime('%Y%m%d'), label, allday=True)
+add('shape-ciclo-2026-12-21', CYCLE_START.strftime('%Y%m%d'),
+    (CYCLE_START + timedelta(days=1)).strftime('%Y%m%d'), 'Início do novo ciclo (Treino A)', allday=True)
 
 cal = '\r\n'.join([
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//shape//treino-dieta//PT',
