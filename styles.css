@@ -415,3 +415,5 @@ button, a, summary { touch-action: manipulation; }
 }
 .set-row input:focus { outline: none; border-color: var(--accent); }
 .set-btns { display: flex; gap: 6px; }
+.swap-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--text-3); font-weight: 600; }
+.swap-row .mini-btn { padding: 6px 12px; min-width: 38px; }

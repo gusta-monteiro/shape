@@ -49,7 +49,7 @@ function scanKeys(prefix) {
 
 const DAY_DEFAULT = () => ({
   meals: [false, false, false, false, false], workout: false, extras: false, calf: false, exDone: [],
-  letter: null, cardio: { type: '', min: 0 }, forearm: false, coffee: 'none', absDone: [],
+  letter: null, cardio: { type: '', min: 0 }, forearm: false, coffee: 'none', absDone: [], manual: false,
 });
 function dayState(key) {
   const s = { ...DAY_DEFAULT(), ...store.get('shape:day:' + key, {}) };
@@ -73,7 +73,7 @@ function planContext() {
     if (dk < START) continue;
     const s = dayState(dk);
     const kind = L.dayKind(dk, CFG).kind;
-    if (kind === 'train' && s.workout && SEQ.includes(s.letter)) completions[dk] = s.letter;
+    if (kind === 'train' && L.trainingDone(s, L.logHasData(store.get('shape:log:' + dk, null)))) completions[dk] = s.letter;
     if (kind === 'rest' && s.extras) restDone[dk] = true;
   }
   planCache = { cfg: CFG, completions, restDone, todayKey: todayKey() };
@@ -99,6 +99,7 @@ function saveExerciseLog(dk, exerciseKey, patch) {
   const obj = store.get(k, {});
   obj[exerciseKey] = { ...(obj[exerciseKey] || {}), ...patch };
   store.set(k, obj);
+  planCache = null;
 }
 function allLogs() {
   const out = {};
@@ -298,7 +299,8 @@ function renderDayPlan(container, date) {
 
   let letter = null, exCount = 0, absList = [];
   if (p.kind === 'train') {
-    letter = state.workout && SEQ.includes(state.letter) ? state.letter : p.letter;
+    // letra do dia: a já feita/registrada, a escolhida à mão, ou a da rotação
+    letter = (p.status === 'done' || state.manual) && SEQ.includes(state.letter) ? state.letter : p.letter;
     exCount = DATA.workouts[letter].exercises.length;
     if (!Array.isArray(state.exDone) || state.exDone.length !== exCount) state.exDone = new Array(exCount).fill(false);
   } else if (p.kind === 'rest') {
@@ -342,8 +344,21 @@ function renderDayPlan(container, date) {
         </div>
         <button class="bigcheck hero-check ${state.workout ? 'on' : ''}" ${readOnly ? 'disabled' : ''} aria-label="Concluir treino">${CHECK_SVG}</button>
       </div>
+      ${readOnly ? '' : `<div class="swap-row"><span>Trocar treino:</span>${SEQ.map(x => `<button class="mini-btn ${x === letter ? 'accent' : ''}" data-swap="${x}">${x}</button>`).join('')}</div>`}
       <div class="ex-checklist"></div>
     </div>`);
+    card.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-swap]');
+      if (!b || readOnly || b.dataset.swap === letter) return;
+      const hasData = state.exDone.some(Boolean) || L.logHasData(allLogs()[key]);
+      if (hasData && !confirm(`Trocar para o Treino ${b.dataset.swap}? O que já foi registrado hoje continua salvo no Treino ${letter}.`)) return;
+      state.letter = b.dataset.swap;
+      state.manual = true;
+      state.workout = false;
+      state.exDone = [];
+      save();
+      rerender();
+    });
     const markWorkout = () => {
       state.letter = letter;
       state.workout = state.exDone.every(Boolean);
@@ -1324,6 +1339,7 @@ function sanitizeStoreValue(k, v) {
       forearm: Boolean(v.forearm),
       coffee: DATA.diet.coffee.options.some(o => o.id === v.coffee) ? v.coffee : 'none',
       absDone: bools(v.absDone, 6),
+      manual: Boolean(v.manual),
     };
   }
   if (k.startsWith('shape:checkin:')) {

@@ -173,3 +173,20 @@ test('séries: linhas padrão por exercício e resumo das séries de trabalho', 
   const sm = L.summarizeSets(sets, 0);
   assert.equal(L.suggestLoad([{ date: '2026-12-21', ...sm }], '2026-12-23', DATA.progression).weight, 42.5);
 });
+
+test('rotação: treino conta como feito com qualquer registro, não só com tudo marcado', () => {
+  const log = { 'A::Remada Articulada Pronada': { sets: [{ t: 'T', ex: 0, kg: 30, reps: 10 }], weight: 30, reps: '10' } };
+  assert.equal(L.trainingDone({ letter: 'A', workout: false, exDone: [] }, L.logHasData(log)), true);
+  assert.equal(L.trainingDone({ letter: 'A', workout: false, exDone: [true, false] }, false), true);
+  assert.equal(L.trainingDone({ letter: 'A', workout: true, exDone: [] }, false), true);
+  assert.equal(L.trainingDone({ letter: 'A', workout: false, exDone: [false] }, false), false);
+  assert.equal(L.trainingDone({ letter: null, workout: true }, true), false);
+  // séries vazias não contam
+  assert.equal(L.logHasData({ x: { sets: [{ t: 'T', kg: null, reps: null }], weight: null, reps: '' } }), false);
+
+  // seg: só registrou séries do A → ter vira B
+  const completions = {};
+  const s1 = { letter: 'A', workout: false, exDone: [] };
+  if (L.trainingDone(s1, L.logHasData(log))) completions['2026-12-21'] = s1.letter;
+  assert.equal(L.planDay('2026-12-22', { cfg, completions, todayKey: '2026-12-22' }).letter, 'B');
+});
