@@ -74,6 +74,24 @@
     return { ...base, letter: cursor, status: 'future' };
   }
 
+  /**
+   * Dia de treino conta como FEITO para a rotação quando tem a letra gravada e qualquer sinal
+   * de que o treino aconteceu: tudo concluído, algum exercício marcado ou alguma série/carga
+   * registrada. (Antes exigia os 6 exercícios marcados — quem só registrava séries ficava
+   * preso no mesmo treino.)
+   */
+  function trainingDone(dayState, hasLog) {
+    if (!dayState || !SEQ.includes(dayState.letter)) return false;
+    return Boolean(dayState.workout) || (Array.isArray(dayState.exDone) && dayState.exDone.some(Boolean)) || Boolean(hasLog);
+  }
+  // registro do dia tem algum dado real (kg ou reps em alguma série)?
+  function logHasData(log) {
+    if (!log || typeof log !== 'object') return false;
+    return Object.values(log).some(v => v && (
+      v.weight != null || (v.reps && String(v.reps).trim()) ||
+      (Array.isArray(v.sets) && v.sets.some(s => s && (s.kg != null || s.reps != null)))));
+  }
+
   /* Rotação antiga (por data), só para rotular o histórico anterior ao novo ciclo. */
   function legacyLetter(date, cfg, legacy) {
     const d0 = toDate(date);
@@ -301,7 +319,7 @@
 
   const Logic = {
     SEQ, parseISO, dayKey, addDays, mondayOf, daysBetween,
-    dayKind, nextLetter, planDay, legacyLetter,
+    dayKind, nextLetter, planDay, legacyLetter, trainingDone, logHasData,
     cycleWeek, cardioTarget,
     parseReps, hitTarget, suggestLoad, setCount, defaultSetRows, summarizeSets,
     sumMacros, dietTotals, mentionsExcluded,
