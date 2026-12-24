@@ -5,6 +5,9 @@ const DATA = {
     // Novo ciclo: começa pelo Treino A nesta data. A rotação A→B→C→D segue o ÚLTIMO
     // treino concluído (não a data); dias anteriores são histórico do plano antigo.
     cycleStartDate: '2026-12-21',
+    // Treinos considerados feitos no início do ciclo (pedido: A na segunda, B na terça).
+    // Um registro real no aparelho para o mesmo dia tem prioridade sobre isto.
+    seedCompletions: { '2026-12-21': 'A', '2026-12-22': 'B' },
     trainingWeekdays: [1, 2, 3, 5, 6], // seg ter qua sex sáb
     activeRestDays: { 4: 'abs1', 0: 'abs2' }, // qui = Abdômen 1, dom = Abdômen 2
     workoutTime: '19:00',

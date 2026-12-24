@@ -1,5 +1,5 @@
 /* Service worker — app shell offline. Suba a versão a cada deploy. */
-const VERSION = 'shape-v9';
+const VERSION = 'shape-v10';
 const CORE = [
   './',
   './index.html',
