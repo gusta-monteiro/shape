@@ -190,3 +190,12 @@ test('rotação: treino conta como feito com qualquer registro, não só com tud
   if (L.trainingDone(s1, L.logHasData(log))) completions['2026-12-21'] = s1.letter;
   assert.equal(L.planDay('2026-12-22', { cfg, completions, todayKey: '2026-12-22' }).letter, 'B');
 });
+
+test('rotação: A na segunda e B na terça (ajuste do ciclo) → quarta é C', () => {
+  const completions = { ...DATA.config.seedCompletions };
+  const opts = { cfg, completions, todayKey: '2026-12-23' };
+  assert.equal(L.planDay('2026-12-21', opts).status, 'done');
+  assert.equal(L.planDay('2026-12-22', opts).letter, 'B');
+  assert.equal(L.planDay('2026-12-23', opts).letter, 'C');
+  assert.equal(L.planDay('2026-12-25', opts).letter, 'D');
+});

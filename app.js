@@ -68,7 +68,7 @@ const getCheckin = (key) => store.get('shape:checkin:' + key, {});
 /* ---------------- rotação (último treino concluído) ---------------- */
 function planContext() {
   if (planCache && planCache.todayKey === todayKey()) return planCache;
-  const completions = {}, restDone = {};
+  const completions = { ...(CFG.seedCompletions || {}) }, restDone = {};
   for (const dk of scanKeys('shape:day:')) {
     if (dk < START) continue;
     const s = dayState(dk);
